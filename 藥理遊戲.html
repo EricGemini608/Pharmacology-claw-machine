@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>超級問答冒險</title>
+<style>
+*{box-sizing:border-box}
+:root{--gold:#ffe08a;--orange:#ffc46b;--dark:#24334a}
+body{margin:0;background:var(--dark);font-family:Arial,"Microsoft JhengHei",sans-serif;text-align:center;color:#fff;overflow-x:hidden}
+h1{color:var(--gold);margin:12px 8px;text-shadow:3px 3px #8c512b;font-size:clamp(22px,4vw,36px)}
+#info{display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,25px);margin:8px auto;font-size:clamp(13px,2.4vw,18px);font-weight:bold;flex-wrap:wrap}
+.info-pill{background:#15243b;padding:7px 12px;border-radius:999px}
+#game{width:min(96vw,900px);height:auto;aspect-ratio:900/480;border:4px solid #fff0bc;border-radius:10px;background:#8bd8ff;display:block;margin:auto;touch-action:none}
+.toolbar{display:flex;justify-content:center;gap:8px;margin:9px auto;flex-wrap:wrap}
+.toolbar button,.controls button{border:0;border-radius:12px;background:#ffc46b;color:#49311f;font-weight:bold;cursor:pointer;box-shadow:0 4px #bd7737}
+.toolbar button{padding:9px 16px;font-size:16px}
+.controls{margin:12px auto;display:flex;justify-content:center;gap:clamp(12px,5vw,22px);user-select:none}
+.controls button{width:clamp(65px,18vw,85px);height:clamp(55px,15vw,70px);font-size:clamp(24px,7vw,32px);touch-action:none}
+.controls button:active,.toolbar button:active{transform:translateY(3px);box-shadow:0 1px #bd7737}
+.tip{color:#dceaff;font-size:clamp(12px,2.4vw,14px);margin:6px 10px 15px}
+.overlay{display:none;position:fixed;inset:0;background:#000a;z-index:10;justify-content:center;align-items:center;padding:14px}
+.panel{width:min(92vw,470px);max-height:90vh;overflow:auto;background:#fff4df;color:#573c2a;padding:clamp(18px,5vw,28px);border-radius:22px;box-shadow:0 8px 25px #0006}
+.panel h2{color:#e88735;margin:5px 0 12px;font-size:clamp(22px,5vw,30px)}
+.panel p{line-height:1.65}
+.menu-btn{display:block;width:100%;margin:10px 0;padding:13px;border:0;border-radius:12px;background:#ffd18d;color:#593c28;font-size:18px;font-weight:bold;cursor:pointer}
+.menu-btn.primary{background:#8ce0a4}
+.menu-btn:hover{filter:brightness(.96)}
+.answer{display:block;width:100%;margin:10px 0;padding:13px;border:0;border-radius:12px;background:#ffd18d;color:#593c28;font-size:clamp(15px,3.5vw,17px);cursor:pointer;text-align:left}
+.answer:disabled{opacity:.8;cursor:default}
+#result{font-weight:bold;font-size:18px;min-height:26px}
+#restart{display:none}
+@media (min-width:800px){.controls{margin-top:8px}.mobile-note{display:none}}
+@media (max-width:500px){h1{margin:8px}.info-pill{padding:6px 9px}#game{border-width:3px}.toolbar button{font-size:14px;padding:8px 12px}}
+</style>
+</head>
+<body>
+<h1>⭐ 超級問答冒險 ⭐</h1>
+<div id="info">
+ <span class="info-pill">🪙 金幣：<span id="coins">0</span></span>
+ <span class="info-pill">❤️ 生命：<span id="lives">3</span></span>
+ <span class="info-pill">📚 答題：<span id="progress">0</span>/12</span>
+</div>
+<canvas id="game" width="900" height="480"></canvas>
+<div class="toolbar">
+ <button id="pauseBtn" onclick="togglePause()">⏸ 暫停</button>
+ <button onclick="showMainMenu()">🏠 主選單</button>
+</div>
+<div class="controls">
+ <button id="left" aria-label="向左">◀</button>
+ <button id="jump" aria-label="跳躍">▲</button>
+ <button id="right" aria-label="向右">▶</button>
+</div>
+<p class="tip">電腦：方向鍵／A、D 移動，空白鍵／↑ 跳躍，ESC 暫停。手機：使用下方觸控按鈕。</p>
+
+<div id="startScreen" class="overlay" style="display:flex">
+ <div class="panel">
+  <h2>⭐ 超級問答冒險 ⭐</h2>
+  <p>踏上冒險旅程，撞擊問號磚塊回答題目！<br>答對獲得金幣，答錯會失去生命，抵達終點完成冒險。</p>
+  <button class="menu-btn primary" onclick="startGame()">▶ 開始遊戲</button>
+  <button class="menu-btn" onclick="showHowTo()">📖 遊戲玩法</button>
+ </div>
+</div>
+<div id="howScreen" class="overlay">
+ <div class="panel">
+  <h2>📖 遊戲玩法</h2>
+  <p>① 使用左右鍵移動角色。<br>② 跳起來從下方撞擊問號磚塊。<br>③ 答對題目可獲得 10 金幣。<br>④ 答錯會扣除 1 顆生命。<br>⑤ 回答完 12 道題目後繼續前進，抵達旗子即可過關！</p>
+  <button class="menu-btn primary" onclick="backToStart()">返回</button>
+ </div>
+</div>
+<div id="pauseScreen" class="overlay">
+ <div class="panel">
+  <h2>⏸ 遊戲暫停</h2>
+  <button class="menu-btn primary" onclick="resumeGame()">▶ 繼續遊戲</button>
+  <button class="menu-btn" onclick="restartGame()">🔄 重新開始</button>
+  <button class="menu-btn" onclick="showMainMenu()">🏠 返回主選單</button>
+ </div>
+</div>
+<div id="quiz" class="overlay">
+ <div class="panel">
+  <h2>❓ 磚塊問答時間！</h2>
+  <p id="question"></p>
+  <div id="answers"></div>
+  <p id="result"></p>
+</div></div>
+<div id="endScreen" class="overlay">
+ <div class="panel">
+  <h2>冒險結束</h2>
+  <p id="endSummary"></p>
+  <button class="menu-btn primary" onclick="restartGame()">🔄 再玩一次</button>
+  <button class="menu-btn" onclick="showMainMenu()">🏠 返回主選單</button>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const coinsText=document.getElementById("coins"),livesText=document.getElementById("lives"),progressText=document.getElementById("progress");
+let coins=0,lives=3,progress=0,camera=0,gameOver=false,quizOpen=false,paused=true,started=false,keys={},touch={left:false,right:false},lastTime=0;
+const player={x:80,y:300,w:34,h:44,vx:0,vy:0,speed:3.6,jump:-12,grounded:false,invuln:0};
+const gravity=.55,groundY=407;
+const bricks=[
+{x:320,y:280,used:false},{x:620,y:220,used:false},{x:920,y:280,used:false},
+{x:1220,y:220,used:false},{x:1520,y:280,used:false},{x:1820,y:220,used:false},
+{x:2120,y:280,used:false},{x:2420,y:220,used:false},{x:2720,y:280,used:false},
+{x:3020,y:220,used:false},{x:3320,y:280,used:false},{x:3620,y:220,used:false}
+];
+const questions=[
+{q:"HTML 主要用來做什麼？",a:["製作網頁結構","修圖","播放音樂","製作動畫"],correct:0},
+{q:"CSS 的主要用途是什麼？",a:["資料庫管理","設計網頁樣式","計算數學","製作影片"],correct:1},
+{q:"JavaScript 可以做什麼？",a:["只有寫文字","只能畫圖","讓網頁具有互動功能","只能儲存圖片"],correct:2},
+{q:"哪個標籤可以建立最大標題？",a:["<p>","<h1>","<img>","<br>"],correct:1},
+{q:"CSS 中改變文字顏色的屬性是？",a:["background","width","color","margin"],correct:2},
+{q:"哪個標籤可以放入圖片？",a:["<img>","<h1>","<body>","<title>"],correct:0},
+{q:"HTML 中建立段落通常使用哪個標籤？",a:["<p>","<div>","<title>","<link>"],correct:0},
+{q:"要建立超連結，通常使用哪個標籤？",a:["<a>","<h2>","<hr>","<ul>"],correct:0},
+{q:"CSS 的 background-color 用來設定什麼？",a:["文字大小","背景顏色","圖片位置","邊框粗細"],correct:1},
+{q:"JavaScript 中用來宣告變數的關鍵字是哪個？",a:["style","font","let","body"],correct:2},
+{q:"下列哪個是正確的圖片替代文字屬性？",a:["src","alt","href","class"],correct:1},
+{q:"網頁中可見的主要內容通常放在哪個標籤？",a:["<head>","<meta>","<body>","<title>"],correct:2}
+];
+function overlay(id,show){document.getElementById(id).style.display=show?"flex":"none"}
+
+const marioScene = new Image();
+marioScene.src = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCAGBAlgDASIAAhEBAxEB/8QAHAABAAICAwEAAAAAAAAAAAAAAAUGBAcBAgMI/8QARhAAAQMDAgQCBgYJAwQBBAMAAgADBAUGEgEiBxETFQgUISMyNEJiJDFDUVJyNzhUxYGRlbTSg4WzFjNBYYIlkqKyFybC/8QAHAEBAQEAAwEBAQAAAAAAAAAAAAUGAgMEBwEI/8QAOBEAAQMDAQUGBAUEAwEBAAAAAAECAwQFEhEhIlGBsQYTNHGh8AcxM9EXQWGC8RQVI5EWQsEg/aAAwDAQACEQMRAD8AnERF9+PnYRESETBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBERAEREAREQBEXFAoN38Q6jpT7BjtA0Akb9bqUV3yAY5CIgQ49UiLIfVEeOo7v8AwvFW1sNIzvJl0O6GB87sGHKckuaiXHw2uCNQ+IM6km5OjnMh1CniTUd0Gv8AvAQuERAQZARERCOLo47hJcAQm3oQEJCW4SEssko66Krj7yFdh+TwPhdg85REXtOoIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAifUsq1LbkX9xL/6Q7nSqdECMEmQzOaNw6m0RmLrLGLgY6iIbiHPHMS2/F4q6sZRxLM/5HbBE6Z+DCIoutevG4Wbfsygz5j8hzpjVH4hjT2g0LE3ettBzDdsEuZEJDovpux7NuXh7bNBsO2n4pUSlALkqfVB6rsrV18zdaa0bIOnjlriRCQ7h09OJLYNKpcGi0aNSaZGbiw4waNMsNeyA6KQ009HpXya6Xqavfq9ExNdSUDIE3V2lJrlgUm7KryvGLHrdPjyWZtOaeDB2K6Ou4Mm8c2NcW9cCyy355DiI/J1foMrhxxHq9p1KnSKdSDmk7QHjyOP5Q8Raa8wRf8AdzF3YRZ//HFfc31/+VQuJlNgXBbP/R9cpc9+lV1tynO1CCGjr0J13Tpg5oOBYegz16v1Bj8y4Wm5yUU+bdqcDlWUbJ49FPl5Fl3jZNU4VXPbtuVCv610a1ElSNHTY6Hljj9HMRxy9UXWDHQvSOJZEWW3EX1uhro62JJo/kY+eB0L8HhERe46giIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiIAiIgCIiAIiI=";
+
+// 定義水管陣列數據
+const pipes=[
+{x:480,y:327,w:56,h:80},{x:1050,y:307,w:56,h:100},{x:1650,y:267,w:56,h:140},
+{x:2250,y:307,w:56,h:100},{x:2850,y:267,w:56,h:140},{x:3450,y:327,w:56,h:80}
+];
+
+const totalWidth=4100,flagX=3950;
+let currentQuizBrick=null;
+
+function startGame(){overlay("startScreen",false);paused=false;started=true;lastTime=performance.now();requestAnimationFrame(loop)}
+function showHowTo(){overlay("startScreen",false);overlay("howScreen",true)}
+function backToStart(){overlay("howScreen",false);overlay("startScreen",true)}
+function togglePause(){if(!started||gameOver)return;paused=!paused;overlay("pauseScreen",paused);document.getElementById("pauseBtn").innerText=paused?"▶ 繼續":"⏸ 暫停";if(!paused){lastTime=performance.now();requestAnimationFrame(loop)}}
+function resumeGame(){paused=false;overlay("pauseScreen",false);document.getElementById("pauseBtn").innerText="⏸ 暫停";lastTime=performance.now();requestAnimationFrame(loop)}
+function showMainMenu(){location.reload()}
+function restartGame(){coins=0;lives=3;progress=0;camera=0;gameOver=false;quizOpen=false;paused=false;started=true;keys={};touch={left:false,right:false};player.x=80;player.y=300;player.vx=0;player.vy=0;player.grounded=false;player.invuln=0;bricks.forEach(b=>b.used=false);coinsText.innerText=0;livesText.innerText=3;progressText.innerText=0;overlay("pauseScreen",false);overlay("endScreen",false);overlay("quiz",false);lastTime=performance.now();requestAnimationFrame(loop)}
+
+window.addEventListener("keydown",e=>{if(e.code==="Escape"){togglePause();e.preventDefault()}if(quizOpen||paused||gameOver)return;if(["ArrowLeft","KeyA"].includes(e.code))keys.left=true;if(["ArrowRight","KeyD"].includes(e.code))keys.right=true;if(["Space","ArrowUp","KeyW"].includes(e.code)){keys.jump=true;e.preventDefault()}});
